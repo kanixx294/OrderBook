@@ -3,6 +3,9 @@
 #include <optional>
 #include <vector>
 #include "ob/types.hpp"
+#include <bits/stdc++.h>
+
+using namespace std;
 
 namespace ob {
 
@@ -40,18 +43,43 @@ public:
     bool   cancel    (OrderId id);
     Result modify    (OrderId id, Price new_price, Qty new_qty);
 
+    
     std::optional<Price> best_bid() const;           // highest resting buy price
     std::optional<Price> best_ask() const;           // lowest resting sell price
     Qty         qty_at(Side side, Price price) const; // total resting qty at that price, 0 if none
     std::size_t order_count() const;                  // number of resting orders
     std::size_t level_count(Side side) const;         // number of non-empty price levels on that side
-
+    
     // All resting orders: bids from best (highest) price to worst, then asks from best
     // (lowest) to worst. Inside one price level: oldest first (FIFO order).
     std::vector<RestingOrder> snapshot() const;
-
-private:
+    
+    private:
     // TODO(Week 1, Day 3-4): your data structures go here.
+    
+    struct Order{
+        OrderId id;
+        Side side;
+        Price price;
+        Qty qty;
+    };
+    
+    using Level = list<Order> ;
+    
+    struct Loc{
+        Side side;
+        Price price;
+        Level::iterator it;
+    };
+    
+    unordered_map< OrderId , Loc> index;
+    map < Price , Level> asks;
+    map < Price , Level , greater<Price>> bids;
+    
+    void rest(OrderId id, Side side, Price price, Qty qty);
+
+    template <class OppBook>
+    void match(OrderId taker, Side side, bool has_limit, Price limit, Qty& remaining, OppBook& opp, std::vector<Trade>& trades);
 };
 
 }  // namespace ob
