@@ -18,7 +18,7 @@ using namespace ob;
 using Clock = std::chrono::steady_clock;
 
 template <class Book>
-static void apply(Book& book, const Op& op) {
+static void apply_op(Book& book, const Op& op) {
     switch (op.kind) {
         case Op::Limit:  book.add_limit(op.id, op.side, op.price, op.qty); break;
         case Op::Market: book.add_market(op.id, op.side, op.qty); break;
@@ -34,7 +34,7 @@ static void run(const char* name, Book& book, const std::vector<Op>& ops) {
     auto t0 = Clock::now();
     for (const Op& op : ops) {
         auto a = Clock::now();
-        apply(book, op);
+        apply_op(book, op);
         auto b = Clock::now();
         lat.push_back(std::chrono::duration<double, std::nano>(b - a).count());
     }

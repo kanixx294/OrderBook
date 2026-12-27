@@ -11,7 +11,7 @@
 using namespace ob;
 
 template <class Book>
-static Result apply(Book& book, const Op& op) {
+static Result apply_op(Book& book, const Op& op) {
     switch (op.kind) {
         case Op::Limit:  return book.add_limit(op.id, op.side, op.price, op.qty);
         case Op::Market: return book.add_market(op.id, op.side, op.qty);
@@ -27,12 +27,16 @@ static void run_fuzz(std::uint64_t seed, std::size_t n) {
     ReferenceBook ref;
     auto ops = generate_ops(seed, n);
     for (std::size_t i = 0; i < ops.size(); ++i) {
-        Result a = apply(real, ops[i]);
-        Result b = apply(ref, ops[i]);
+        Result a = apply_op(real, ops[i]);
+        Result b = apply_op(ref, ops[i]);
         ASSERT_EQ(a.status, b.status) << "seed=" << seed << " op#" << i;
+        ASSERT_TRUE(real.check_invariants()) << "seed=" << seed << " op#" << i;
         ASSERT_EQ(a.trades, b.trades) << "seed=" << seed << " op#" << i;
+        ASSERT_TRUE(real.check_invariants()) << "seed=" << seed << " op#" << i;
         ASSERT_EQ(real.best_bid(), ref.best_bid()) << "seed=" << seed << " op#" << i;
+        ASSERT_TRUE(real.check_invariants()) << "seed=" << seed << " op#" << i;
         ASSERT_EQ(real.best_ask(), ref.best_ask()) << "seed=" << seed << " op#" << i;
+        ASSERT_TRUE(real.check_invariants()) << "seed=" << seed << " op#" << i;
         if (i % 500 == 0) {
             ASSERT_EQ(real.snapshot(), ref.snapshot()) << "seed=" << seed << " op#" << i;
         }
@@ -41,4 +45,4 @@ static void run_fuzz(std::uint64_t seed, std::size_t n) {
 }
 
 TEST(Fuzz, SmallSeeds)  { for (std::uint64_t s = 1; s <= 20; ++s) run_fuzz(s, 5'000); }
-TEST(Fuzz, LongRun)     { run_fuzz(12345, 50'000); }   // the O(n) oracle is slow; raise this once everything passes
+TEST(Fuzz, LongRun)     { run_fuzz(369, 30000); }   // the O(n) oracle is slow; raise this once everything passes

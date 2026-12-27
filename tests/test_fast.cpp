@@ -4,7 +4,7 @@
 #include "ob/workload.hpp"
 using namespace ob;
 template <class Book>
-static Result apply(Book& book, const Op& op) {
+static Result apply_op(Book& book, const Op& op) {
     switch (op.kind) {
         case Op::Limit:  return book.add_limit(op.id, op.side, op.price, op.qty);
         case Op::Market: return book.add_market(op.id, op.side, op.qty);
@@ -18,7 +18,7 @@ static void run(std::uint64_t seed, std::size_t n) {
     OrderBook a; FastOrderBook b(2048, n + 10);
     auto ops = generate_ops(seed, n);
     for (std::size_t i = 0; i < ops.size(); ++i) {
-        Result x = apply(a, ops[i]); Result y = apply(b, ops[i]);
+        Result x = apply_op(a, ops[i]); Result y = apply_op(b, ops[i]);
         ASSERT_EQ(x.status, y.status) << seed << " " << i;
         ASSERT_EQ(x.trades, y.trades) << seed << " " << i;
         ASSERT_EQ(a.best_bid(), b.best_bid()) << seed << " " << i;

@@ -43,6 +43,7 @@ public:
     bool   cancel    (OrderId id);
     Result modify    (OrderId id, Price new_price, Qty new_qty);
 
+    bool check_invariants();
     
     std::optional<Price> best_bid() const;           // highest resting buy price
     std::optional<Price> best_ask() const;           // lowest resting sell price
@@ -80,6 +81,10 @@ public:
 
     template <class OppBook>
     void match(OrderId taker, Side side, bool has_limit, Price limit, Qty& remaining, OppBook& opp, std::vector<Trade>& trades);
+
+    Result submit(OrderId id , Side side , Price price , Qty qty , bool islimit , bool mayrest );
+    
+
 };
 
 }  // namespace ob

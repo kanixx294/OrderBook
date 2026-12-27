@@ -22,7 +22,13 @@ public:
     std::vector<RestingOrder> snapshot() const;   // same ordering rules as OrderBook::snapshot()
 
 private:
-    // TODO(Week 2, Day 4)
+    struct E { OrderId id; Side side; Price price; Qty qty; std::uint64_t seq; };
+    std::vector<E> orders_;            // every resting order, in no particular order
+    std::uint64_t  next_seq_ = 0;      // arrival counter: smaller seq = arrived earlier
+
+    int    find(OrderId id) const;     // index in orders_, or -1
+    Result submit(OrderId id, Side side, bool has_limit, Price price, Qty qty, bool may_rest);
+
 };
 
 }  // namespace ob
