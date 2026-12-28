@@ -14,12 +14,22 @@
 Version: v1, std::map + std::list + std::unordered_map
 Command: ./build/bench_latency 1000000   (Release build, seed 42, 3 runs, median)
 
-| Metric   | Median  | Runs                    |
-|----------|---------|-------------------------|
-| ops/sec  | 2.19M   | 2.19M, 2.19M, 2.22M     |
-| p50      | 200 ns  | 200, 200, 190           |
-| p99      | 1673 ns | 1664, 1673, 1844        |
-| p99.9    | 7234 ns | 7234, 7444, 7114        |
+| Metric  | Median  | Runs                                |
+|---------|---------|-------------------------------------|
+| ops/sec | 2.47M   | 2.70M, 2.33M, 2.47M, 2.57M, 2.42M   |
+| p50     | 170 ns  | 170, 180, 161, 160, 170             |
+| p99     | 1433 ns | 1453, 1433, 1603, 1383, 1413        |
+| p99.9   | 7263 ns | 5872, 7625, 7444, 7093, 7263        |
 
-Notes: max latency (~25 ms) ignored, it is OS scheduling noise.
+Notes: max latency (~23–25 ms) ignored, it is OS scheduling noise.
 Per-operation timers add overhead, so compare versions using this harness only.
+
+## Profiling (v1, Callgrind, 100k ops)
+Command: `valgrind --tool=callgrind ./build-prof/bench_latency 100000`
+
+Note: Ignoring benchmark harness overhead (`generate_ops`/RNG ~35%, `introsort` ~6.8%, `steady_clock`/`clock_gettime` ~4.5%).
+
+Top 3 OrderBook hotspots (by instruction reads):
+1. **Allocator (`malloc`, `free`, `operator new`, `_int_malloc`, `_int_free_merge_chunk`)** — ~15.4% combined. Supports hypothesis that per-order heap allocation for `std::list`/`std::map`/`std::unordered_map` nodes is the biggest cost.
+2. **Hash table (`std::unordered_map` `operator[]`, `find`, `erase`)** — ~6.6%–7.6% combined. Supports hypothesis that node-based hash lookups add substantial overhead on every submit/cancel.
+3. **OrderBook match/book logic (`submit`, `rest`, `add_limit`, `cancel`)** — ~6.8% combined (plus `std::map` / `stl_tree.h` at ~2.2%). Supports hypothesis that the matching loop and tree rebalancing/lookup are measurable hot paths.
