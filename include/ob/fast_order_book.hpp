@@ -62,6 +62,7 @@ public:
     // TODO(Week 1, Day 3-4): your data structures go here.
     
     Price max_price;
+    size_t resting_count = 0;
 
     struct Order{
         OrderId id;
@@ -73,12 +74,13 @@ public:
     using Level = list<Order> ;
     
     struct Loc{
+        bool live = false;
         Side side;
         Price price;
         Level::iterator it;
     };
     
-    unordered_map< OrderId , Loc> index;
+    vector<Loc> index;
     map < Price , Level> asks;
     map < Price , Level , greater<Price>> bids;
     

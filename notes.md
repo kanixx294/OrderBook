@@ -12,7 +12,7 @@
 
 ## Baseline benchmark (v1)
 Version: v1, std::map + std::list + std::unordered_map
-Command: ./build/bench_latency 1000000   (Release build, seed 42, 3 runs, median)
+Command: ./build/bench_latency 1000000   (Release build, seed 42, 5 runs, median)
 
 | Metric  | Median  | Runs                                |
 |---------|---------|-------------------------------------|
@@ -27,9 +27,21 @@ Per-operation timers add overhead, so compare versions using this harness only.
 ## Profiling (v1, Callgrind, 100k ops)
 Command: `valgrind --tool=callgrind ./build-prof/bench_latency 100000`
 
-Note: Ignoring benchmark harness overhead (`generate_ops`/RNG ~35%, `introsort` ~6.8%, `steady_clock`/`clock_gettime` ~4.5%).
-
 Top 3 OrderBook hotspots (by instruction reads):
 1. **Allocator (`malloc`, `free`, `operator new`, `_int_malloc`, `_int_free_merge_chunk`)** — ~15.4% combined. Supports hypothesis that per-order heap allocation for `std::list`/`std::map`/`std::unordered_map` nodes is the biggest cost.
 2. **Hash table (`std::unordered_map` `operator[]`, `find`, `erase`)** — ~6.6%–7.6% combined. Supports hypothesis that node-based hash lookups add substantial overhead on every submit/cancel.
 3. **OrderBook match/book logic (`submit`, `rest`, `add_limit`, `cancel`)** — ~6.8% combined (plus `std::map` / `stl_tree.h` at ~2.2%). Supports hypothesis that the matching loop and tree rebalancing/lookup are measurable hot paths.
+
+## Benchmark (v2): FastOrderBook
+Version: v2,  flat id index vector instead of unordered_map
+Command: ./build/bench_latency 1000000   (Release build, seed 42, 5 runs, median)
+
+| Metric  | Median  | Runs                                | vs v1 baseline |
+|---------|---------|-------------------------------------|----------------|
+| ops/sec | 4.70M   | 4.49M, 4.70M, 4.65M, 4.76M, 4.77M   | 1.90x          |
+| p50     | 120 ns  | 120, 120, 120, 111, 111             | -29%           |
+| p99     | 672 ns  | 692, 672, 682, 652, 671             | -53%           |
+| p99.9   | 1032 ns | 1192, 1012, 1092, 981, 1032         | -86%           |
+
+Limit added: ids must be in 1..max_orders.
+

@@ -6,9 +6,8 @@ namespace ob {
 
 // TODO(Week 1): replace every stub below with a real implementation.
 
-FastOrderBook::FastOrderBook(Price max_price, std::size_t max_orders)
-    : max_price(max_price) {
-    (void)max_orders;
+FastOrderBook::FastOrderBook(Price max_price, std::size_t max_orders): max_price(max_price) {
+    index.resize(max_orders+1);
 };
 
 
@@ -51,7 +50,7 @@ Qty FastOrderBook::qty_at(Side side , Price price) const {
     }
 }
 std::size_t FastOrderBook::order_count() const  { 
-    return index.size();
+    return resting_count;
 }
 std::size_t FastOrderBook::level_count(Side side) const  { 
     if(side == Side::Buy)return bids.size();
@@ -83,7 +82,8 @@ std::vector<RestingOrder> FastOrderBook::snapshot() const {
 void FastOrderBook::rest(OrderId id, Side side, Price price, Qty qty){
     Level& lvl = (side == Side::Buy ? bids[price] : asks[price]);
     lvl.push_back( Order{id,side,price,qty} );
-    index[id] = Loc{side , price , prev(lvl.end())};
+    index[id] = Loc{1 , side , price , prev(lvl.end())};
+    resting_count++;
 }
 
 template <class OppBook>
@@ -105,7 +105,8 @@ void FastOrderBook::match(OrderId taker, Side side, bool has_limit, Price limit,
             remaining -= traded;
             q -= traded;
             if( q == 0 ){
-                index.erase(it->id);
+                index[it->id].live = 0;
+                resting_count--;
                 auto temp = it;
                 it++;
                 lvl.erase(temp);
@@ -118,7 +119,8 @@ void FastOrderBook::match(OrderId taker, Side side, bool has_limit, Price limit,
 
 Result FastOrderBook::submit(OrderId id , Side side , Price price , Qty qty , bool islimit , bool mayrest ){
     if(qty <= 0 || ( price <= 0 && islimit ))return {Status::RejectedInvalid, {}};
-    if( index.find(id) != index.end())return {Status::RejectedDuplicateId, {}};
+    if(id == 0 || id >= index.size())return {Status::RejectedInvalid, {}};
+    if( index[id].live )return {Status::RejectedDuplicateId, {}};
     
     Result res;
     Qty rem = qty;
@@ -140,7 +142,7 @@ Result FastOrderBook::add_ioc(OrderId id, Side side, Price price, Qty qty){
     return submit(id,side,price,qty,1,0);
 }
 bool FastOrderBook::cancel(OrderId id){
-    if( index.find(id) == index.end())return 0;
+    if( id == 0 || id >= index.size() || ! index[id].live  )return 0;
     Loc &loc = index[id];
     
     if( loc.side == Side::Buy ){
@@ -152,13 +154,14 @@ bool FastOrderBook::cancel(OrderId id){
         if( asks[loc.price].empty() )asks.erase(loc.price);
     }
     
-    index.erase(id);
+    index[id].live = 0;
+    resting_count--;
     
     return 1;
 }
 Result FastOrderBook::modify(OrderId id, Price price , Qty qty){
     // return Result{Status::RejectedInvalid,{}};
-    if( index.find(id) == index.end())return Result{Status::RejectedUnknownId,{}};
+    if( id == 0 || id >= index.size() || !index[id].live )return Result{Status::RejectedUnknownId,{}};
     if( price <= 0 || qty <= 0)return Result{Status::RejectedInvalid,{}};
     
     Loc loc = index[id];    
@@ -182,7 +185,7 @@ bool FastOrderBook::check_invariants(){
         if(lvl.empty())return 0;
         for(auto &order : lvl){
             if( order.qty <= 0 || order.price != p || order.side != Side::Buy )return 0;
-            if( index.find(order.id) == index.end())return 0;
+            if( order.id == 0 || order.id >= index.size() || !index[order.id].live )return 0;
             count++;
         }
     }
@@ -190,12 +193,12 @@ bool FastOrderBook::check_invariants(){
         if(lvl.empty())return 0;
         for(auto &order : lvl){
             if( order.qty <= 0 || order.price != p || order.side != Side::Sell )return 0;
-            if( index.find(order.id) == index.end())return 0;
+            if( order.id == 0 || order.id >= index.size() || !index[order.id].live )return 0;
             count++;
         }
     }
 
-    if( (!bids.empty() && !asks.empty() && best_bid() >= best_ask()) || count != index.size() )return 0;
+    if( (!bids.empty() && !asks.empty() && best_bid() >= best_ask()) || count != resting_count )return 0;
     return 1;
 }
 
