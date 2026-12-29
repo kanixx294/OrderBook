@@ -45,3 +45,15 @@ Command: ./build/bench_latency 1000000   (Release build, seed 42, 5 runs, median
 
 Limit added: ids must be in 1..max_orders.
 
+## Benchmark (v3): FastOrderBook with pooled intrusive lists
+Version: v3, preallocated node pool with index-linked FIFO lists instead of std::list
+Command: ./build/bench_latency 1000000   (Release build, seed 42, 5 runs, median)
+
+| Metric  | Median  | Runs                                | vs v1 (2.47M, 170 ns) | vs v2 |
+|---------|---------|-------------------------------------|-----------------------|-------|
+| ops/sec | 6.68M   | 6.74M, 6.53M, 6.35M, 6.68M, 6.74M   | 2.70x                 | 1.42x |
+| p50     | 71 ns   | 71, 80, 80, 71, 71                  | -58%                  | -41%  |
+| p99     | 461 ns  | 461, 461, 481, 451, 451             | -68%                  | -31%  |
+| p99.9   | 922 ns  | 1102, 922, 851, 892, 982            | -87%                  | -11%  |
+
+Limits: ids in 1..max_orders; pool capacity max_orders.

@@ -64,26 +64,37 @@ public:
     Price max_price;
     size_t resting_count = 0;
 
-    struct Order{
+    static constexpr uint32_t nil = 0xFFFFFFFFu;
+
+    struct Node{
         OrderId id;
         Side side;
-        Price price;
         Qty qty;
-    };
-    
-    using Level = list<Order> ;
-    
-    struct Loc{
-        bool live = false;
-        Side side;
         Price price;
-        Level::iterator it;
+        uint32_t prev;
+        uint32_t next;
     };
+
+    struct Level{
+        uint32_t head = nil;
+        uint32_t tail = nil;
+        Qty qty = 0;
+    };
+
     
-    vector<Loc> index;
+    vector<uint32_t> index;
     map < Price , Level> asks;
     map < Price , Level , greater<Price>> bids;
     
+    vector<Node> pool;
+    uint32_t free_head = nil;
+
+    uint32_t alloc_node();
+    void free_node(uint32_t n);
+    void link_back(Level& lvl, uint32_t n);
+    void unlink(Level& lvl, uint32_t n);
+
+
     void rest(OrderId id, Side side, Price price, Qty qty);
 
     template <class OppBook>
