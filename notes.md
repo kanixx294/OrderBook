@@ -57,3 +57,17 @@ Command: ./build/bench_latency 1000000   (Release build, seed 42, 5 runs, median
 | p99.9   | 922 ns  | 1102, 922, 851, 892, 982            | -87%                  | -11%  |
 
 Limits: ids in 1..max_orders; pool capacity max_orders.
+
+## Benchmark (v4): FastOrderBook with flat price-level arrays
+Version: v4, flat price-indexed `levels[2]` arrays + `best[2]` + `level_counts[2]` instead of `std::map`
+Command: ./build/bench_latency 1000000   (Release build, seed 42, 5 runs, median)
+
+| Metric  | Median  | Runs                                | vs v1 (2.47M, 170 ns) | vs v3 (6.68M, 71 ns) |
+|---------|---------|-------------------------------------|-----------------------|----------------------|
+| ops/sec | 6.75M   | 6.44M, 5.93M, 6.80M, 6.81M, 6.75M   | 2.73x                 | 1.01x                |
+| p50     | 71 ns   | 71, 80, 70, 71, 71                  | -58%                  | 0%                   |
+| p99     | 431 ns  | 471, 541, 431, 431, 431             | -70%                  | -7%                  |
+| p99.9   | 771 ns  | 771, 902, 802, 712, 712             | -89%                  | -16%                 |
+
+Limits: ids in 1..max_orders; pool capacity max_orders (full pool rejects limit orders with `RejectedInvalid` before matching); prices in 1..max_price.
+Notes: `ops/sec` and `p50` are nearly unchanged vs v3 because `std::map` (`stl_tree.h`) was only ~2.2% in Callgrind and fit in cache for the 900..1100 range; the flat array mainly improves tail latency (`p99` -7%, `p99.9` -16%) by removing tree-node pointer chasing and rebalancing.

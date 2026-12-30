@@ -46,7 +46,7 @@ public:
     bool   cancel    (OrderId id);
     Result modify    (OrderId id, Price new_price, Qty new_qty);
 
-    bool check_invariants();
+    bool check_invariants() const;
     
     std::optional<Price> best_bid() const;           // highest resting buy price
     std::optional<Price> best_ask() const;           // lowest resting sell price
@@ -83,9 +83,12 @@ public:
 
     
     vector<uint32_t> index;
-    map < Price , Level> asks;
-    map < Price , Level , greater<Price>> bids;
-    
+
+    // 0 - bids , 1 - asks
+    vector<Level> levels[2];  
+    Price best[2] = {-1,-1};
+    size_t level_counts[2] = {0,0};
+
     vector<Node> pool;
     uint32_t free_head = nil;
 
@@ -94,11 +97,11 @@ public:
     void link_back(Level& lvl, uint32_t n);
     void unlink(Level& lvl, uint32_t n);
 
+    void fix_best(Side side , Price price);
 
     void rest(OrderId id, Side side, Price price, Qty qty);
 
-    template <class OppBook>
-    void match(OrderId taker, Side side, bool has_limit, Price limit, Qty& remaining, OppBook& opp, std::vector<Trade>& trades);
+    void match(OrderId taker, Side side, bool has_limit, Price limit, Qty& remaining, std::vector<Trade>& trades);
 
     Result submit(OrderId id , Side side , Price price , Qty qty , bool islimit , bool mayrest );
     
